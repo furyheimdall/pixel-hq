@@ -97,14 +97,22 @@ One species per agent program, so you can tell who is who at a glance:
 
 The pets, desks and room are drawn from rectangles and animated with Herdr's native `.loop()`. The only picture is the logo, and the only timer is a one-second tick that decides when a pet steps out.
 
+### Fork features
+
+- **Oh My Pi (`omp`):** a mint π robot, a Terminal Engineer nameplate, and an `omp` choice in Hire Staff.
+- **Sub-agent terminals:** click a miniature to peek at its session. Click `+N` to see all children of that desk and select one. Internal tasks without a terminal cannot be opened or terminated individually.
+- **FIRE:** drag a desk, a miniature, or a session row onto the wall sign to terminate that terminal **without confirmation**. Check the name and address next to the pointer before releasing. Terminating a parent may also terminate its dependent children. Dropping elsewhere does not terminate anything.
+
 ## Install
 
 Ask your agent:
 
-> Read ~/.config/herdr-app/AGENTS.md, then add this layout: herdr.dev/layouts/bnhan2710/pixel-hq
+> Read ~/.config/herdr-app/AGENTS.md, then add this layout: https://github.com/furyheimdall/pixel-hq
 
 Or by hand: copy `layouts/`, `mods/` and `themes/` into `~/.config/herdr-app/`, quit and reopen Herdr once,
 then pick **pixel-hq** in Settings > Look. It brings its own **pixel-hq** theme, dark even when your system is in light mode.
+
+For the optional OMP launcher icon, copy `my-icons/omp.svg` into the same relative path under the Herdr config folder and merge the `omp` entry from [`examples/programs.json`](examples/programs.json) into your `programs.json`. Do not replace existing program entries. The built-in updater still tracks upstream releases; update from this fork to retain its features.
 
 Mods are trusted code and Herdr does not sandbox them. This repo is about 4,200 lines of JavaScript. The only programs it runs are local helpers
 (`mkdir`, `cp`, `open`, `git` to see what each desk changed and to make worktrees when you hire, and Chrome/ImageMagick when you convert an animated picture in the figures editor). The one thing it writes outside its own folders is the OpenCode status plugin described below (only if OpenCode is installed, once, never overwriting). It only talks to GitHub: the update check reads public release metadata, and pressing **Update now** downloads this repo's files (see "Update"). Nothing about you is sent. Read it before you install it.

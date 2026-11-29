@@ -24,7 +24,8 @@ const bang = (c) => div().relative().flex_none().w(4).h(10)
 const tick = (c) => div().relative().flex_none().w(10).h(10)
   .children([[0, 6], [2, 8], [4, 6], [6, 4], [8, 2]].map(([x, y]) => div().absolute().left(x).top(y - 2).w(2).h(4).bg(c)));
 
-const ROLE = (p) => agentOf(p.program?.key)?.role ?? (p.program?.shell ? "Terminal" : (p.program?.name ?? "Contractor"));
+const paneAgent = (p) => agentOf(p.program?.key) ?? agentOf([p.program?.name, p.foreground?.name, p.title].find(k => /^(?:omp|oh-my-pi)(?:\.exe)?$/i.test(k)));
+const ROLE = (p) => paneAgent(p)?.role ?? (p.program?.shell ? "Terminal" : (p.program?.name ?? "Contractor"));
 
 function paneFrame(node) {
   if (!node || node.hidden) return null;
@@ -104,7 +105,7 @@ export default class CompanyPane extends View {
     if (!p) return div();
     const st = p.status;
     const pane = p.pane;
-    const species = agentOf(p.program?.key)?.species ?? null;
+    const species = paneAgent(p)?.species ?? null;
     const bottom = paneFrame(layout())?.header?.position === "bottom";
     const H = 30;
     const avatar = species
@@ -113,7 +114,7 @@ export default class CompanyPane extends View {
           .children(box(t.raised, t.chrome, t.surface))
           .font_family(MONO).font_bold().text_size(11).text_color(t.muted).child(">_");
     const custom = (shared("pixel-hq.names") ?? {})[pane] ?? {};
-    const title = custom.name ?? ((((p.program?.agent || p.program?.shell) && p.program.name) || p.title || p.program?.name) || "shell");
+    const title = custom.name ?? (species === "pibot" ? "oh-my-pi" : (((p.program?.agent || p.program?.shell) && p.program.name) || p.title || p.program?.name || "shell"));
     const chip = (text, color, iconEl, raw) => h_flex().flex_none().gap(5).px(7).h(20).items_center().relative()
       .children(notch(color + "22", [0, 0, 0, 0]))
       .child(div().absolute().left(1).right(1).top(0).h(1).bg(color + "66"))

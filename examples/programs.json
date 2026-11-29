@@ -1,0 +1,12 @@
+{
+  "programs": {
+    "omp": {
+      "name": "Oh My Pi",
+      "run": ["omp"],
+      "match": ["oh-my-pi"],
+      "icon": "my-icons/omp.svg",
+      "tint": false,
+      "tile": "#18313c"
+    }
+  }
+}

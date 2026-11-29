@@ -32,12 +32,14 @@ const SPECIES = {
   herald: { body: "#2F3346", shade: "#22263A", eye: "#F5F1E6", badge: "#E8B04A", wings: true },
   crab: { body: "#D97757", shade: "#B5593B", eye: "#2A1A14", badge: "#F4E9DC" },
   bot: { body: "#5B6CF0", shade: "#4553C9", eye: "#DDE4FF", badge: "#F4E9DC", bot: true, screen: "#1B2140", glyph: "#DDE4FF", legs: [88, 152], legW: 30 },
+  pibot: { body: "#64DDB6", shade: "#238D82", eye: "#B8FFE7", badge: "#B8FFE7", bot: true, pi: true, screen: "#103635", glyph: "#B8FFE7", legs: [88, 152], legW: 30 },
   penguin: { body: "#35425E", shade: "#2E3A52", eye: "#1B2130", badge: "#F2A33A", round: true },
   arch: { body: "#3186FF", shade: "#E8743B", eye: "#14131f", badge: "#F4E9DC", arch: true, legs: [70, 126], legW: 54 },
   sheep: { body: "#F1E7D3", shade: "#4A3B33", eye: "#FFFFFF", badge: "#E8744F", face: "#4A3B33" },
 };
 
 const AGENTS = [
+  { match: (k) => /^(?:omp|oh-my-pi)(?:\.exe)?$/.test(k), species: "pibot", role: "Terminal Engineer" },
   { match: (k) => k.includes("hermes"), species: "herald", role: "Chief of Staff" },
   { match: (k) => k.includes("claude"), species: "crab", role: "Staff Engineer" },
   { match: (k) => k.includes("codex"), species: "bot", role: "Code Reviewer" },
@@ -340,10 +342,12 @@ export function duckMood(m, height, { still = false, species = "crab", pace = 1 
     .when(Boolean(sp.round), (el) => el.children(PENGUIN.map(([x, y, w, h, c]) => rect(x, y, w, h, c))))
     .when(Boolean(sp.bot), (el) => el
       .child(rect(25, 24, 200, 104, BODY)).child(rect(55, 2, 56, 30, BODY)).child(rect(122, 0, 64, 34, BODY)).child(rect(176, 12, 40, 24, BODY))
-      .child(rect(25, 128, 200, 72, BODY)).child(rect(40, 30, 34, 10, "#8E9CFF"))
+      .child(rect(25, 128, 200, 72, BODY)).child(rect(40, 30, 34, 10, sp.pi ? sp.glyph : "#8E9CFF"))
       .child(rect(46, 36, 158, 78, sp.screen))
-      .child(rect(96, 142, 58, 40, sp.screen))
-      .child(rect(104, 150, 8, 8, sp.glyph)).child(rect(112, 158, 8, 8, sp.glyph)).child(rect(104, 166, 8, 8, sp.glyph)).child(rect(126, 164, 20, 6, sp.glyph)))
+      .when(sp.pi === true, (e) => e.child(rect(76, 134, 98, 60, sp.screen))
+        .child(rect(88, 144, 74, 10, sp.glyph)).child(rect(99, 154, 11, 29, sp.glyph)).child(rect(140, 154, 11, 29, sp.glyph)))
+      .when(!sp.pi, (e) => e.child(rect(96, 142, 58, 40, sp.screen))
+        .child(rect(104, 150, 8, 8, sp.glyph)).child(rect(112, 158, 8, 8, sp.glyph)).child(rect(104, 166, 8, 8, sp.glyph)).child(rect(126, 164, 20, 6, sp.glyph))))
     .when(Boolean(sp.ears), (el) => el.child(rect(25, 0, 42, 38, SHADE)).child(rect(183, 0, 42, 38, SHADE)))
     .when(Boolean(sp.patch), (el) => el.child(rect(40, 32, 56, 60, sp.patch)).child(rect(146, 32, 56, 60, sp.patch)))
     .when(Boolean(sp.face), (el) => el.child(rect(64, 22, 112, 88, sp.face)).child(rect(14, 40, 26, 18, sp.face)).child(rect(200, 40, 26, 18, sp.face)))

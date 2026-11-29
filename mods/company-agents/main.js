@@ -90,8 +90,8 @@ function activityAll(all) {
     const n = (v) => { const x = Number.parseInt(v, 10); return Number.isFinite(x) && x > 0 ? x : 0; };
     const kids = all.filter((c) => c.parent === k.address && c.state === "live");
     const interns = [
+      ...kids.map((c) => ({ address: c.address, name: c.name || c.title || c.address, status: String(c.status?.state ?? c.status ?? "idle"), species: speciesOf(progOf(c)) })),
       ...Array.from({ length: Math.min(n(labels["agent.threads"]), 50) }, () => ({ status: "working", species: speciesOf(progOf(k)) })),
-      ...kids.map((c) => ({ status: String(c.status?.state ?? c.status ?? "idle"), species: speciesOf(progOf(c)) })),
     ];
     const jobs = Math.min(n(labels["agent.jobs"]), 99);
     const now = Date.now();
@@ -147,6 +147,8 @@ const progOf = (a) => {
     fg?.name,
     a?.name,
     a?.title,
+    fg?.argv?.[0]?.split?.(/[\\/]/).pop(),
+    a?.argv?.[0]?.split?.(/[\\/]/).pop(),
     fgArgv,
     argv,
     a?.labels?.["codex.model"] ? "codex" : null,
@@ -156,6 +158,7 @@ const progOf = (a) => {
   for (const item of pool) {
     if (!item) continue;
     const s = String(item).toLowerCase();
+    if (/^(?:omp|oh-my-pi)(?:\.exe)?$/.test(s)) return "omp";
     // Hermes first: it can run on a Claude or Codex model, and its argv may name one.
     if (/hermes/.test(s)) return "hermes";
     if (/claude/.test(s)) return "claude";
@@ -721,6 +724,41 @@ export default class Agents extends View {
     run("terminal.peek", { terminal: addr });
   }
 
+  isAllSpaces() {
+    const pref = shared("pixel-hq.allSpaces");
+    return typeof pref === "boolean" ? pref : props()?.allSpaces === true;
+  }
+
+  startDrag(e, cx, addr, pane, parent, name, species) {
+    cx.stop_propagation();
+    const allSpaces = this.isAllSpaces();
+    this.drag = { addr, pane, parent, name, species, allSpaces, space: spaces().find((s) => s.active)?.id, sx: e.position.x, sy: e.position.y,
+      dx: e.local_position?.x ?? 0, dy: e.local_position?.y ?? 0, moved: false };
+  }
+
+  internList(t, parent) {
+    const all = terminals();
+    const kids = all.filter((term) => term.parent === parent && term.state === "live");
+    const threads = Number.parseInt(all.find((term) => term.address === parent)?.labels?.["agent.threads"], 10) || 0;
+    return v_flex().id("intern-list").absolute().top(34).left(4).right(4)
+      .h(Math.min(Math.max(64, this.size.height - 40), 380, 54 + 45 * (kids.length + (threads > 0 ? 1 : 0))))
+      .p(8).gap(5).border_1().border_color("#45475a").bg("#181825").font_family("JetBrains Mono")
+      .on_mouse_down_out((_e, cx) => { this.internParent = null; cx.notify(); })
+      .child(h_flex().items_center().justify_between()
+        .child(div().text_size(11).font_bold().text_color("#89b4fa").child(`SUB-AGENTS · ${parent}`))
+        .child(div().id("close-interns").px(6).cursor_pointer().on_click((_e, cx) => { this.internParent = null; cx.notify(); }).child("×")))
+      .child(v_flex().id("intern-sessions").flex_1().min_h(0).overflow_y_scrollbar().gap(3)
+        .children(kids.map((term) => v_flex().id(`peek-${term.address}`).flex_none().px(7).py(5).bg("#1e1e2e")
+          .cursor_pointer().hover((s) => s.bg("#313244"))
+          .tooltip("Click to peek · drag to FIRE to end this terminal")
+          .on_mouse_down("left", (e, cx) => this.startDrag(e, cx, term.address, null, parent, term.name || term.title, speciesOf(progOf(term))))
+          .child(div().truncate().text_size(12).text_color(t.foreground).child(term.name || term.title || term.address))
+          .child(div().truncate().text_size(10).text_color(t.muted).child(`${term.address} · ${term.status?.state ?? term.status ?? term.state}`))))
+        .when(threads > 0, (el) => el.child(div().px(7).py(4).text_size(10).text_color(t.dim)
+          .child(`${threads} internal task${threads === 1 ? "" : "s"} · no terminal`)))
+        .when(!kids.length && threads <= 0, (el) => el.child(div().px(7).text_size(11).text_color(t.dim).child("No live sub-agents."))));
+  }
+
   isBusy(pattern) {
     try {
       const list = agents();
@@ -807,7 +845,7 @@ export default class Agents extends View {
     if (a.status === "blocked") return div().flex_none().px(6).h(18).border(1).border_color(t.blocked + "88").bg(t.blocked + "26").text_size(9.5).font_bold().font_family("JetBrains Mono").text_color(t.blocked).flex().items_center().child("NEEDS YOU");
     // Idle: a ring; done: a dot.
     if (a.status === "idle") return div().size(6).mx(3).flex_none().border(1).border_color(t.idle ?? t.dim);
-    return div().size(6).mx(3).flex_none().bg(a.status === "done" ? color : "#00000000");
+    return div().size(6).mx(3).flex_none().when(a.status === "done", (dot) => dot.bg(color));
   }
 
   async scan(cx) {
@@ -1203,8 +1241,7 @@ export default class Agents extends View {
     cx.notify();
     try {
       const { path, branch } = await hire(exec, { ticket: this.ticketInput.value(), repo: this.repoInput.value() });
-      const argv = { claude: ["claude"], codex: ["codex"], opencode: ["opencode"], agy: ["agy"], hermes: ["hermes"] }[h.program] ?? [h.program];
-      run("tab.new", { name: branch, folder: path, argv, space: spaces().find((x) => x.active)?.id });
+      run("tab.new", { name: branch, folder: path, argv: [h.program], space: spaces().find((x) => x.active)?.id });
       h.open = false;
       this.ticketInput.set_value("");
     } catch (e) { h.error = String(e?.message ?? e); }
@@ -1578,8 +1615,7 @@ export default class Agents extends View {
     list = list.filter((a) => a.pinned || !nested.has(a.address));
     // Each floor is its own office: only the agents of the shown space sit here,
     // unless the user toggles All Spaces in the header or the layout passes { "allSpaces": true }.
-    const allSpacesPref = shared("pixel-hq.allSpaces");
-    const allSpaces = typeof allSpacesPref === "boolean" ? allSpacesPref : props()?.allSpaces === true;
+    const allSpaces = this.isAllSpaces();
     const toggleAllSpaces = () => setShared("pixel-hq.allSpaces", !allSpaces);
     const activeId = allSpaces ? null : spaces().find((x) => x.active)?.id;
     const settledFloor = activeId ? (settledBySpace.get(activeId) ?? 0) : settledCount;
@@ -1817,18 +1853,38 @@ export default class Agents extends View {
     const pick = P0.find((p) => p.cols * p.rows >= nAgents) ?? P0[P0.length - 1];
     const S = pick.sc, PET = pick.P, petW = pick.pw, cellW = pick.cw, cellH = pick.ch;
     const kk = (v) => Math.round(v * S);
-    const endDrag = (cx) => {
+    const fireSign = { x: sz.width - 70, y: 4, w: 66, h: 26 };
+    const zoom = Number(settings()?.zoom) || 1;
+    const overSign = (pos) => pos && pos.x / zoom >= fireSign.x && pos.x / zoom < fireSign.x + fireSign.w
+      && pos.y / zoom >= fireSign.y && pos.y / zoom < fireSign.y + fireSign.h;
+    const dragStale = (d) => {
+      const curAll = this.isAllSpaces();
+      return curAll !== d.allSpaces || (!curAll && spaces().find((s) => s.active)?.id !== d.space);
+    };
+    const endDrag = (e, cx) => {
       const d = this.drag;
       if (!d) return;
       this.drag = null;
-      if (!d.moved) {
+      if (dragStale(d)) { cx.notify(); return; }
+      const pos = e.local_position;
+      const moved = d.moved || Math.hypot(e.position.x - d.sx, e.position.y - d.sy) >= 4;
+      if (moved && overSign(pos)) {
+        const live = terminals().find((k) => k.address === d.addr && k.state === "live");
+        if (live && (!d.parent || live.parent === d.parent)) run("terminal.kill", { terminal: d.addr });
+      } else if (d.parent) {
+        if (!moved) { this.internParent = null; this.peek(d.addr); }
+      } else if (!moved) {
         const clicked = list.find((x) => x.address === d.addr);
         const otherSpace = Boolean(allSpaces && clicked && clicked.space !== focused()?.space);
         const isLongIdle = clicked?.status === "idle" && this.waitOf(clicked.address, clicked.status, now) >= IDLE_SNOOZE;
         if (isLongIdle) this.nudge(clicked, cx, otherSpace);
         else if (otherSpace) run("agent.focus", { terminal: clicked.address });
         else run("pane.focus", { pane: d.pane });
-      } else { this.gridDrop?.(d.addr); localStorage.setItem("petpos", JSON.stringify(this.petpos)); }
+      } else if (d.pos && pos && pos.x >= 0 && pos.y >= 0 && pos.x < sz.width * zoom && pos.y < sz.height * zoom) {
+        this.petpos[d.addr] = d.pos;
+        this.gridDrop?.(d.addr);
+        localStorage.setItem("petpos", JSON.stringify(this.petpos));
+      }
       cx.notify();
     };
     const ROLES = (a) => ((shared("pixel-hq.names") ?? {})[a.pane]?.role ?? agentOf(a.program?.key)?.role ?? "").toLowerCase();
@@ -1859,7 +1915,7 @@ export default class Agents extends View {
       return best;
     };
     const claim = (addr, k) => { taken.add(k); cellOf.set(addr, k); };
-    const dragging = this.drag?.moved ? this.drag.addr : null;
+    const dragging = this.drag?.pos ? this.drag.addr : null;
     for (const addr of order) { const own = this.petpos[addr]; if (own && addr !== dragging) claim(addr, nearest(own[0] * sz.width, own[1] * sz.height)); }
     // Cells are numbered row-major, so the lowest free index is the next cell left to right, top to bottom.
     const firstFree = () => { let k = 0; while (taken.has(k)) k++; return k; };
@@ -1880,7 +1936,7 @@ export default class Agents extends View {
     const monoF = "JetBrains Mono";
     const pets = seated.map((a, i) => {
       // A pet keeps its desk: cells follow a stable order, not the status sort. The one being dragged follows the pointer.
-      const own = this.petpos[a.address];
+      const own = a.address === dragging ? this.drag.pos : null;
       const [left, top] = a.address === dragging && own ? [own[0] * sz.width, own[1] * sz.height] : cellXY(cellOf.get(a.address));
       posOf.set(a.address, { x: left + petW / 2, y: top + PET * 0.5 });
       const ctx = contextOf.get(a.address);
@@ -1993,9 +2049,20 @@ export default class Agents extends View {
           const ih = Math.max(12, Math.round(PET * 0.38)), iw = duckWidth(ih), step = Math.round(iw * 0.62);
           const top = PET * 0.84 + kk(22) - ih, shown = act.interns.slice(0, 3), extra = act.interns.length - shown.length;
           return el
-            .children(shown.map((it, j) => div().absolute().left(kk(2) + j * step).top(top).child(duckMood(mood(it.status, 0), ih, { species: it.species }))))
-            .when(extra > 0, (e2) => e2.child(div().absolute().left(kk(2) + shown.length * step + Math.round(iw * 0.45)).top(top + Math.round(ih * 0.3)).px(3).rounded(3)
-              .bg("#0f111acc").text_size(Math.max(8, kk(9))).text_color("#cdd6f4").child(`+${extra}`)));
+            .children(shown.map((it, j) => div().absolute().left(kk(2) + j * step).top(top).w(iw).h(ih)
+              .when(Boolean(it.address), (pet) => pet.id(`intern-${it.address}`).cursor_pointer()
+                .tooltip(`${it.name} · ${it.status} · click to peek or drag to FIRE`)
+                .on_mouse_down("left", (e, cx) => this.startDrag(e, cx, it.address, null, a.address, it.name, it.species)))
+              .child(duckMood(mood(it.status, 0), ih, { species: it.species }))))
+            .when(extra > 0, (e2) => e2.child(div().id(`intern-more-${a.address}`).absolute()
+              .left(kk(2) + shown.length * step + Math.round(iw * 0.45)).top(top + Math.round(ih * 0.3)).px(4).rounded(3)
+              .bg("#0f111acc").text_size(Math.max(9, kk(9))).text_color("#89b4fa").cursor_pointer().tooltip("Show all sub-agents")
+              .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
+              .on_click((_e, cx) => {
+                cx.stop_propagation();
+                this.internParent = a.address;
+                cx.notify();
+              }).child(`+${extra}`)));
         })
         // Papers pile up on the desk as the agent's context fills: one sheet per 10%, the top ones turn pink past 80%.
         .when(Boolean(ctxPct != null && ctxPct >= 5), (el) => {
@@ -2032,11 +2099,7 @@ export default class Agents extends View {
         .w(petW)
         .items_center()
         .cursor_pointer()
-        .on_mouse_down("left", (e, cx) => {
-          cx.stop_propagation();
-          this.drag = { addr: a.address, pane: a.pane, dx: e.local_position?.x ?? 0, dy: e.local_position?.y ?? 0, sx: e.position.x, sy: e.position.y, moved: false };
-        })
-        .on_mouse_up("left", (_e, cx) => endDrag(cx))
+        .on_mouse_down("left", (e, cx) => this.startDrag(e, cx, a.address, a.pane, null, text, speciesOf(progOf(a))))
         .on_mouse_down("right", (_e, cx) => { cx.stop_propagation(); openFigures(a.space_name); })
         .tooltip(`${a.program?.name ?? ""} · ${isUrge ? `idle for ${duration(waited)} · click to focus` : isSnooze ? `snoozing (${duration(waited)}) · click to focus` : a.status} · ${text}${allSpaces && a.space_name && text !== a.space_name ? ` [${a.space_name}]` : ""}${branch ? ` · ${branch}` : ""}${clTip ? ` · ${clTip}` : ""}${ctx ? ` · ${vitalsTip(ctx)}` : ""}${act.interns.length ? ` · ${act.interns.length} sub-agent${act.interns.length > 1 ? "s" : ""}` : ""}${act.jobs ? ` · ${act.jobs} shell job${act.jobs > 1 ? "s" : ""}${act.long ? ` (${act.long} over a minute)` : ""}` : ""} · drag to move`)
         .child(seat)
@@ -2089,20 +2152,26 @@ export default class Agents extends View {
       },
     };
     const farm = div().id("farm-area").relative().flex_1().min_h(0).overflow_hidden()
-      .on_mouse_move((e, cx) => {
+      .on_window_mouse_move((e, cx) => {
         const d = this.drag;
         if (!d) return;
+        if (e.pressed_button !== "left" || dragStale(d)) { this.drag = null; cx.notify(); return; }
         if (!d.moved && Math.hypot(e.position.x - d.sx, e.position.y - d.sy) < 4) return;
         // Pin before the first move: once the dragged desk leaves its cell, unpinned desks would re-fill from cell 0.
-        if (!d.moved) this.pinAll?.();
+        if (!d.moved && !d.parent) this.pinAll?.();
         d.moved = true;
-        const z = Number(settings()?.zoom) > 0 ? Number(settings().zoom) : 1;
-        const x = Math.max(0, Math.min(sz.width - petW, (e.local_position.x - d.dx) / z));
-        const y = Math.max(0, Math.min(sz.height - PET - 34, (e.local_position.y - d.dy) / z));
-        this.petpos[d.addr] = [x / sz.width, y / sz.height];
+        d.hot = overSign(e.local_position);
+        d.x = e.local_position.x / zoom;
+        d.y = e.local_position.y / zoom;
+        if (d.parent) { this.internParent = null; }
+        else {
+          const x = Math.max(0, Math.min(sz.width - petW, (e.local_position.x - d.dx) / zoom));
+          const y = Math.max(0, Math.min(sz.height - PET - 34, (e.local_position.y - d.dy) / zoom));
+          d.pos = [x / sz.width, y / sz.height];
+        }
         cx.notify();
       })
-      .on_mouse_up("left", (_e, cx) => endDrag(cx))
+      .on_window_mouse_up("left", endDrag)
       .on_mouse_down("right", (_e, cx) => { this.petpos = {}; localStorage.removeItem("petpos"); cx.notify(); })
       // Sizes arrive in window pixels, but everything drawn here is in the mod's own units, which Herdr scales by the zoom: divide
       // it out, or at zoom 1.2 the wall is drawn 20% too wide and its right corner (rack and monitor desk) falls off the edge.
@@ -2152,7 +2221,21 @@ export default class Agents extends View {
       .when(settledCount > 0, (el) => el.child(div().id("settled-undo").absolute().right(8).top(this.notice ? horizon + 84 : horizon + 6).px(8).py(3).bg("#11111bdd").border_1().border_color("#45475a").text_size(11).text_color("#a6e3a1").cursor_pointer()
         .tooltip("Bring settled staff back on every floor")
         .on_click((_e, cx) => { this.settled.clear(); try { localStorage.removeItem("settled"); } catch { /* storage disabled: next render retries */ } cx.notify(); })
-        .child(`✓ ${settledCount} settled`)));
+        .child(`✓ ${settledCount} settled`)))
+      .when(Boolean(this.internParent && list.some((a) => a.address === this.internParent)), (el) => el.child(this.internList(t, this.internParent)))
+      .when(Boolean(this.drag?.moved), (el) => {
+        const d = this.drag;
+        return el.child(h_flex().absolute().left(Math.max(2, Math.min(sz.width - 150, d.x + 9))).top(Math.max(34, Math.min(sz.height - 28, d.y + 10)))
+          .w(148).h(26).items_center().gap(4).px(4).bg("#222335").border_1().border_color(d.hot ? "#f38ba8" : "#89b4fa")
+          .child(duckMood("content", 17, { species: d.species, still: true }))
+          .child(div().flex_1().min_w(0).truncate().text_size(10).text_color("#ffffff").child(`${d.addr} · ${d.name || (d.parent ? "Sub-agent" : "Agent")}`)));
+      })
+      .child(div().id("wall-fire").absolute().left(fireSign.x).top(fireSign.y).w(fireSign.w).h(fireSign.h)
+        .flex().items_center().justify_center().border_2().border_color(this.drag?.hot ? "#ffffff" : "#f38ba8")
+        .bg(this.drag?.hot ? "#a62548" : "#412532").text_color("#fff1f5").font_bold().text_size(12)
+        .tooltip("Drop to end the terminal and its dependent sub-agents")
+        .on_mouse_down("left", (_e, cx) => { this.drag = null; cx.stop_propagation(); })
+        .child("×  FIRE"));
 
     // Pixel UI: notched 2px frames, a hard bottom shadow, a mono caps title and a hand-drawn magnifier.
     const frame = (bc, bg) => [
@@ -2246,7 +2329,7 @@ export default class Agents extends View {
             .child(div().font_family(mono).font_bold().text_size(10).text_color("#89b4fa").child("HIRE STAFF · NEW WORKTREE"))
             .child(box(this.ticketInput))
             .child(box(this.repoInput))
-            .child(h_flex().gap(4).flex_wrap().children(["claude", "codex", "opencode", "agy", "hermes"].map((pg) => div().id(`hire-${pg}`).px(8).h(22).flex().items_center().cursor_pointer().border_1()
+            .child(h_flex().gap(4).flex_wrap().children(["claude", "codex", "opencode", "omp", "agy", "hermes"].map((pg) => div().id(`hire-${pg}`).px(8).h(22).flex().items_center().cursor_pointer().border_1()
               .border_color(h.program === pg ? "#89b4fa" : "#45475a").bg(h.program === pg ? "#89b4fa22" : "#181825").text_size(10.5).font_family(mono).text_color(h.program === pg ? "#89b4fa" : "#a6adc8")
               .on_click((_e, cx) => { h.program = pg; cx.notify(); }).child(pg))))
             .when(Boolean(h.error), (e2) => e2.child(div().text_size(10.5).text_color("#ff5370").child(h.error)))
