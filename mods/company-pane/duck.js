@@ -344,8 +344,8 @@ export function duckMood(m, height, { still = false, species = "crab", pace = 1 
   let leftClaw = rect(LX, 122, CW, 40, SHADE);
   let rightClaw = rect(RX, 122, CW, 40, SHADE);
   if (scared) {
-    leftClaw = motion(rect(LX, 44, CW, 76, SHADE), "top", { from: px(34), to: px(54), period: 110, easing: "linear" });
-    rightClaw = motion(rect(RX, 44, CW, 76, SHADE), "top", { from: px(54), to: px(34), period: 110, easing: "linear" });
+    leftClaw = motion(rect(LX, 28, CW, 82, SHADE), "top", { from: px(20), to: px(58), period: 100, easing: "linear" });
+    rightClaw = motion(rect(RX, 28, CW, 82, SHADE), "top", { from: px(58), to: px(20), period: 100, easing: "linear" });
   } else if (typing) {
     leftClaw = motion(rect(LX, 122, CW, 40, SHADE), "top", { from: px(122), to: px(110), period: fast(240), easing: "ease-in-out" });
     rightClaw = motion(rect(RX, 122, CW, 40, SHADE), "top", { from: px(110), to: px(122), period: fast(240), easing: "ease-in-out" });
@@ -362,16 +362,17 @@ export function duckMood(m, height, { still = false, species = "crab", pace = 1 
   // Desk props in the room on the left.
   let props = null;
   if (scared) {
-    const drop = (x, y) => [rect(x + 4, y, 8, 8, "#89dceb"), rect(x, y + 8, 16, 16, "#89dceb"), rect(x + 4, y + 10, 5, 6, WH)];
-    const sweatL = motion(div().absolute().left(0).top(0).w(px(1)).h(px(1)).children(drop(-36, 24)), "top", { from: px(-8), to: px(10), period: 210, easing: "ease-in" });
-    const sweatR = motion(div().absolute().left(0).top(0).w(px(1)).h(px(1)).children(drop(226, 8)), "top", { from: px(-6), to: px(12), period: 180, easing: "ease-in" });
-    const shiverMarks = motion(
+    const drop = (x, y) => [rect(x + 6, y, 10, 10, "#89dceb"), rect(x, y + 10, 22, 22, "#89dceb"), rect(x + 5, y + 13, 7, 8, WH)];
+    const sweatL = motion(div().absolute().left(0).top(0).w(px(1)).h(px(1)).children(drop(-46, 18)), "top", { from: px(-12), to: px(16), period: 190, easing: "ease-in" });
+    const sweatR = motion(div().absolute().left(0).top(0).w(px(1)).h(px(1)).children(drop(222, 4)), "top", { from: px(-10), to: px(18), period: 165, easing: "ease-in" });
+    const panicMarks = motion(
       div().absolute().left(0).top(0).w(px(1)).h(px(1))
-        .child(rect(-48, 72, 8, 22, "#f38ba8")).child(rect(-34, 84, 8, 24, "#f9e2af"))
-        .child(rect(-22, 66, 6, 16, "#f38ba8")),
-      "opacity", { from: 0.2, to: 1, period: 130, easing: "linear" }
+        .child(rect(-84, 10, 16, 48, "#ff5370")).child(rect(-84, 66, 16, 16, "#ff5370"))
+        .child(rect(-58, 10, 16, 48, "#f9e2af")).child(rect(-58, 66, 16, 16, "#f9e2af"))
+        .child(rect(-38, 96, 10, 28, "#ff5370")).child(rect(-22, 106, 10, 24, "#f9e2af")),
+      "opacity", { from: 0.25, to: 1, period: 120, easing: "linear" }
     );
-    props = div().absolute().left(0).top(0).w(px(1)).h(px(1)).child(sweatL).child(sweatR).child(shiverMarks);
+    props = div().absolute().left(0).top(0).w(px(1)).h(px(1)).child(sweatL).child(sweatR).child(panicMarks);
   } else if (typing) {
     // Sitting behind a MacBook: we see the silver lid with its glowing apple, the screen's light on the face.
     const SILVER = "#c9ced6", EDGE = "#a7adb8", DECK = "#aeb4c0";
@@ -482,7 +483,7 @@ export function duckMood(m, height, { still = false, species = "crab", pace = 1 
     .when(!sp.bot && !sp.pi && !sp.arch && !sp.round, (el) => el.child(rect(181, 82, 6, 38, BADGE_TOP)).child(rect(163, 120, 42, 56, BADGE)).child(rect(163, 120, 42, 12, BADGE_TOP)).child(rect(174, 140, 20, 16, SHADE)).child(rect(170, 162, 28, 6, SHADE)))
     .when(Boolean(props), (el) => el.child(props));
   group = scared
-    ? motion(group, "top", { from: px(-5), to: px(5), period: 95, easing: "linear" })
+    ? motion(group, "top", { from: px(-14), to: px(14), period: 115, easing: "linear" })
     : cheer
       ? motion(group, "top", { from: 0, to: px(-18), period: 300, easing: "ease-in-out" })
       : urging
@@ -493,12 +494,12 @@ export function duckMood(m, height, { still = false, species = "crab", pace = 1 
 
   // Four little legs (or cyber boots / penguin feet).
   let legs = sp.round
-    ? PENGUIN_FEET.map(([x, y, w, h, c], i) => (cheer || scared ? motion(rect(ROOM + x, y, w, h, c), "top", { from: px(i % 2 ? y - 8 : y), to: px(i % 2 ? y : y - 8), period: scared ? 110 : 600, easing: scared ? "linear" : "ease-in-out" }) : rect(ROOM + x, y, w, h, c)))
+    ? PENGUIN_FEET.map(([x, y, w, h, c], i) => (cheer || scared ? motion(rect(ROOM + x, y, w, h, c), "top", { from: px(i % 2 ? y - 14 : y), to: px(i % 2 ? y : y - 14), period: scared ? 105 : 600, easing: scared ? "linear" : "ease-in-out" }) : rect(ROOM + x, y, w, h, c)))
     : (sp.legs ?? [45, 90, 145, 190]).map((x) => rect(ROOM + x, 200, sp.legW ?? 22, 40, SHADE));
-  if ((cheer || scared) && !sp.round) legs = legs.map((l, i) => motion(l, "top", { from: px(i % 2 ? 194 : 200), to: px(i % 2 ? 200 : 194), period: scared ? 110 : 600, easing: scared ? "linear" : "ease-in-out" }));
+  if ((cheer || scared) && !sp.round) legs = legs.map((l, i) => motion(l, "top", { from: px(i % 2 ? 186 : 200), to: px(i % 2 ? 200 : 186), period: scared ? 105 : 600, easing: scared ? "linear" : "ease-in-out" }));
   let whole = div().absolute().left(0).top(0).w(px(WIDTH)).h(px(HEIGHT)).children(legs).child(group);
   // Horizontal shiver around 0 stays centered at every zoom level.
-  if (scared) whole = motion(whole, "left", { from: px(-7), to: px(7), period: 75, easing: "linear" });
+  if (scared) whole = motion(whole, "left", { from: px(-26), to: px(26), period: 90, easing: "linear" });
 
   return div().relative().flex_none().w(px(WIDTH)).h(px(HEIGHT)).child(whole);
 }

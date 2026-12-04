@@ -1857,6 +1857,12 @@ export default class Agents extends View {
     const zoom = Number(settings()?.zoom) || 1;
     const overSign = (pos) => pos && pos.x / zoom >= fireSign.x && pos.x / zoom < fireSign.x + fireSign.w
       && pos.y / zoom >= fireSign.y && pos.y / zoom < fireSign.y + fireSign.h;
+    const nearSign = (pos, deskX = null, deskY = null) => {
+      if (!pos) return false;
+      const px = pos.x / zoom, py = pos.y / zoom;
+      if (px >= fireSign.x - 32 && py <= fireSign.y + fireSign.h + 36) return true;
+      return deskX != null && deskY != null && deskX + petW >= fireSign.x - 6 && deskY <= fireSign.y + fireSign.h + 14;
+    };
     const dragStale = (d) => {
       const curAll = this.isAllSpaces();
       return curAll !== d.allSpaces || (!curAll && spaces().find((s) => s.active)?.id !== d.space);
@@ -1999,7 +2005,7 @@ export default class Agents extends View {
           .left(away ? dx : 0).top(away ? dy : 0)
           // Glide out and back, but not while it is being dragged, so it follows the pointer exactly.
           .when(this.drag?.addr !== a.address, (el) => el.transition("left", 800).transition("top", 800))
-          .child(figureFor(a.space_name, isNudged ? "done" : a.status, PET, unseen, speciesOf(progOf(a)), pace)))
+          .child(figureFor(a.space_name, this.drag?.moved && !this.drag.parent && this.drag.near && this.drag.addr === a.address ? "scared" : (isNudged ? "done" : a.status), PET, unseen, speciesOf(progOf(a)), pace)))
         // Shipped: pixel confetti rains over the desk until someone looks at it.
         .when(a.status === "done", (el) => el.children([["#f9e2af", 0.10, 900], ["#f38ba8", 0.22, 1300], ["#a6e3a1", 0.34, 1000], ["#89b4fa", 0.46, 1500], ["#cba6f7", 0.58, 1100], ["#fab387", 0.70, 1400], ["#94e2d5", 0.82, 950]]
           .map(([c, fx0, p], j) => div().absolute().left(petW * fx0).top(-20).w(4).h(4).bg(c).loop("top", { from: -22 - (j % 3) * 6, to: PET * 0.55, period: p, easing: "linear" }))))
@@ -2164,11 +2170,14 @@ export default class Agents extends View {
         d.hot = overSign(e.local_position);
         d.x = e.local_position.x / zoom;
         d.y = e.local_position.y / zoom;
-        if (d.parent) { this.internParent = null; }
-        else {
+        if (d.parent) {
+          this.internParent = null;
+          d.near = d.hot || nearSign(e.local_position);
+        } else {
           const x = Math.max(0, Math.min(sz.width - petW, (e.local_position.x - d.dx) / zoom));
           const y = Math.max(0, Math.min(sz.height - PET - 34, (e.local_position.y - d.dy) / zoom));
           d.pos = [x / sz.width, y / sz.height];
+          d.near = d.hot || nearSign(e.local_position, x, y);
         }
         cx.notify();
       })
@@ -2236,24 +2245,30 @@ export default class Agents extends View {
       .when(Boolean(this.drag?.moved), (el) => {
         const d = this.drag;
         if (d.parent || d.hot) {
+          const scaredNow = Boolean(d.hot || d.near);
           const dragH = d.parent ? Math.max(32, Math.round(PET * 0.78)) : PET;
           const dragW = duckWidth(dragH);
-          const iconLeft = Math.max(-Math.round(dragW * 0.3), Math.min(sz.width - dragW + 4, Math.round(d.x - dragW * DUCK_CENTER)));
-          const iconTop = Math.max(0, Math.min(sz.height - dragH - 24, Math.round(d.y - dragH * 0.52)));
+          const jx = scaredNow ? Math.round(Math.sin(now / 18) * (d.hot ? 4 : 2)) : 0;
+          const jy = scaredNow ? Math.round(Math.cos(now / 23) * (d.hot ? 2 : 1)) : 0;
+          const iconLeft = Math.max(-Math.round(dragW * 0.3), Math.min(sz.width - dragW + 4, Math.round(d.x - dragW * DUCK_CENTER))) + jx;
+          const iconTop = Math.max(0, Math.min(sz.height - dragH - 24, Math.round(d.y - dragH * 0.52))) + jy;
           const labelLeft = Math.max(2, Math.min(sz.width - 150, Math.round(d.x - 74)));
           const labelTop = Math.max(d.hot ? 36 : 34, Math.min(sz.height - 24, iconTop + dragH + 2));
           const sprite = d.parent
-            ? duckMood(d.hot ? "scared" : mood(d.status, 0), dragH, { species: d.species })
+            ? duckMood(scaredNow ? "scared" : mood(d.status, 0), dragH, { species: d.species })
             : figureFor(d.spaceName, "scared", dragH, 0, d.species, 1);
           return el
-            .child(div().absolute().left(iconLeft).top(iconTop).w(dragW).h(dragH).child(sprite))
+            .child(div().id("drag-actor").absolute().left(iconLeft).top(iconTop).w(dragW).h(dragH)
+              .when(Boolean(d.hot), (glow) => glow.child(div().absolute().left(Math.round(dragW * 0.25)).top(2).w(Math.round(dragW * 0.75)).h(dragH - 2)
+                .bg("#ff537033").loop("opacity", { from: 0.25, to: 0.85, period: 180, easing: "linear" })))
+              .child(sprite))
             .child(h_flex().absolute().left(labelLeft).top(labelTop)
-              .w(148).h(22).items_center().justify_center().px(5).bg("#222335ee").border_1().border_color(d.hot ? "#f38ba8" : "#89b4fa")
+              .w(148).h(22).items_center().justify_center().px(5).bg("#222335ee").border_1().border_color(d.hot ? "#f38ba8" : scaredNow ? "#fab387" : "#89b4fa")
               .child(div().min_w(0).truncate().text_size(10).text_color(d.hot ? "#ffd6e0" : "#ffffff").child(`${d.addr} · ${d.name || (d.parent ? "Sub-agent" : "Agent")}`)));
         }
         return el.child(h_flex().absolute().left(Math.max(2, Math.min(sz.width - 150, d.x + 9))).top(Math.max(34, Math.min(sz.height - 28, d.y + 10)))
-          .w(148).h(26).items_center().gap(4).px(4).bg("#222335").border_1().border_color("#89b4fa")
-          .child(duckMood("content", 17, { species: d.species, still: true }))
+          .w(148).h(26).items_center().gap(4).px(4).bg("#222335").border_1().border_color(d.near ? "#fab387" : "#89b4fa")
+          .child(duckMood(d.near ? "scared" : "content", 17, { species: d.species, still: !d.near }))
           .child(div().flex_1().min_w(0).truncate().text_size(10).text_color("#ffffff").child(`${d.addr} · ${d.name || "Agent"}`)));
       });
 
