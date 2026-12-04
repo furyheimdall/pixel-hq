@@ -32,7 +32,7 @@ const SPECIES = {
   herald: { body: "#2F3346", shade: "#22263A", eye: "#F5F1E6", badge: "#E8B04A", wings: true },
   crab: { body: "#D97757", shade: "#B5593B", eye: "#2A1A14", badge: "#F4E9DC" },
   bot: { body: "#5B6CF0", shade: "#4553C9", eye: "#DDE4FF", badge: "#F4E9DC", bot: true, screen: "#1B2140", glyph: "#DDE4FF", legs: [88, 152], legW: 30 },
-  pibot: { body: "#64DDB6", shade: "#238D82", eye: "#B8FFE7", badge: "#B8FFE7", bot: true, pi: true, screen: "#103635", glyph: "#B8FFE7", legs: [88, 152], legW: 30 },
+  pibot: { body: "#4CD4B0", shade: "#1B5E63", eye: "#8CFFE0", badge: "#F9E2AF", pi: true, screen: "#081C22", glyph: "#7FF5D4", legs: [78, 142], legW: 30 },
   penguin: { body: "#35425E", shade: "#2E3A52", eye: "#1B2130", badge: "#F2A33A", round: true },
   arch: { body: "#3186FF", shade: "#E8743B", eye: "#14131f", badge: "#F4E9DC", arch: true, legs: [70, 126], legW: 54 },
   sheep: { body: "#F1E7D3", shade: "#4A3B33", eye: "#FFFFFF", badge: "#E8744F", face: "#4A3B33" },
@@ -112,10 +112,60 @@ const PENGUIN = [
 ];
 const PENGUIN_FEET = [[66, 206, 48, 12, "#F5A623"], [136, 206, 48, 12, "#F5A623"]];
 
+// Oh My Pi: a sleek aurora-mint cyber-bot with glowing antenna orb, side sensor pods,
+// dark obsidian visor, and a luminous π core on its chest.
+const PIBOT_HEAD = [[0, "#8CFFE0"], [0.3, "#54DDB8"], [0.75, "#2BB09E"], [1, "#1D7F7D"]];
+const PIBOT_BODY = [[0, "#3BC6A8"], [0.55, "#239589"], [1, "#176769"]];
+const PIBOT = (() => {
+  const out = [
+    // Antenna base & mast (pulsing beacon orb drawn dynamically on top)
+    [108, 16, 34, 10, "#1B5E63"],
+    [120, 8, 10, 10, "#2BA59A"],
+    [113, 0, 24, 12, "#F9E2AF"],
+    [119, 2, 12, 6, "#FFF9DB"],
+    // Side cyber ear pods
+    [14, 52, 13, 48, "#164A52"], [18, 58, 7, 36, "#4CD4B0"], [18, 62, 7, 8, "#A6FFF0"],
+    [223, 52, 13, 48, "#164A52"], [225, 58, 7, 36, "#4CD4B0"], [225, 62, 7, 8, "#A6FFF0"],
+    // Beveled top crown
+    [42, 22, 166, 8, "#8CFFE0"],
+    [34, 28, 182, 6, "#6CECD0"],
+  ];
+  for (let y = 32; y < 124; y += 6) out.push([26, y, 198, 6.6, ramp(PIBOT_HEAD, (y - 32) / 92)]);
+  out.push([28, 34, 6, 86, "#A6FFF088"], [218, 34, 6, 86, "#14595E88"]);
+  out.push([30, 122, 190, 8, "#0F3840"], [38, 125, 174, 3, "#4CD4B0"]);
+  for (let y = 130; y < 200; y += 6) out.push([30, y, 190, 6.6, ramp(PIBOT_BODY, (y - 130) / 70)]);
+  out.push([34, 196, 182, 6, "#12494F"]);
+  // Obsidian visor & subtle glass glint
+  out.push(
+    [40, 36, 170, 80, "#10363E"],
+    [46, 42, 158, 68, "#081C22"],
+    [48, 42, 154, 4, "#1E6670"],
+    [52, 48, 22, 5, "#2B7A84"],
+    [52, 53, 10, 5, "#2B7A84"],
+  );
+  // Luminous π core chest plate
+  out.push(
+    [66, 134, 118, 60, "#13474F"],
+    [72, 140, 106, 48, "#081C22"],
+    [84, 146, 82, 4, "#E6FFF8"],
+    [82, 150, 86, 8, "#7FF5D4"],
+    [82, 156, 8, 5, "#54DDB8"],
+    [98, 158, 13, 24, "#7FF5D4"],
+    [91, 177, 13, 7, "#54DDB8"],
+    [139, 158, 13, 24, "#7FF5D4"],
+    [146, 177, 15, 7, "#54DDB8"],
+    // Chassis vents & golden status LED
+    [40, 146, 18, 5, "#0D323A"], [40, 156, 18, 5, "#0D323A"], [40, 166, 18, 5, "#0D323A"],
+    [192, 148, 16, 10, "#0D323A"], [195, 151, 10, 4, "#F9E2AF"],
+    [192, 166, 16, 6, "#0D323A"], [195, 167, 6, 4, "#7FF5D4"],
+  );
+  return out;
+})();
+
 // Hermes: a gold helmet across the top of the head and a white wing on each side of it, flapping (fast when cheering or alarmed).
 // The wings stay inside the body group's 250 units so nothing is clipped.
 const GOLD = "#E8B04A", GOLD_DARK = "#B8862E", FEATHER = "#F5F1E6", FEATHER_SHADE = "#C9C3B4";
-function heraldHelmet(rect, motion, px, { cheer, typing, urging, fast = (ms) => ms }) {
+function heraldHelmet(rect, motion, px, { cheer, typing, urging, scared, fast = (ms) => ms }) {
   const wing = (side) => {
     const x = (v, w) => (side < 0 ? v : 250 - v - w);
     return div().absolute().left(0).top(0).w(px(1)).h(px(1))
@@ -123,7 +173,7 @@ function heraldHelmet(rect, motion, px, { cheer, typing, urging, fast = (ms) => 
       .child(rect(x(5, 20), 12, 20, 10, FEATHER))
       .child(rect(x(11, 14), 22, 14, 8, FEATHER_SHADE));
   };
-  const period = cheer || urging ? 240 : typing ? fast(520) : 1100;
+  const period = scared ? 120 : cheer || urging ? 240 : typing ? fast(520) : 1100;
   const flap = (el) => motion(el, "top", { from: px(0), to: px(-5), period, easing: "ease-in-out" });
   return [
     rect(25, 0, 200, 24, GOLD),
@@ -191,49 +241,112 @@ export function duckMood(m, height, { still = false, species = "crab", pace = 1 
   const rest = m === "content" || m === "snooze" || m === "urge";
   const snoozing = m === "snooze";
   const urging = m === "urge";
+  const scared = m === "scared";
 
-  // Eyes: open slots; arches when cheering; closed lines on a break.
-  const arch = (x, y) => [rect(x, y + 5, 10, 15, EYE), rect(x + 25, y + 5, 10, 15, EYE), rect(x + 5, y, 25, 10, EYE)];
-  const eyes = cheer
-    ? [...arch(48, 52), ...arch(157, 52)]
-    : urging
-      ? [rect(52, 38, 26, 34, EYE), rect(152, 38, 26, 34, EYE), rect(56, 42, 10, 12, "#ffffff"), rect(156, 42, 10, 12, "#ffffff"), rect(194, 28, 10, 14, "#89dceb"), rect(196, 22, 6, 6, "#89dceb")]
-      : rest
-        ? [rect(52, 66, 36, 8, EYE), rect(152, 66, 36, 8, EYE)]
-        : sp.bot
-          ? [rect(64, 48, 12, 12, EYE), rect(76, 60, 12, 12, EYE), rect(88, 72, 12, 12, EYE), rect(76, 84, 12, 12, EYE), rect(64, 96, 12, 12, EYE), motion(rect(120, 90, 38, 10, EYE), "opacity", { from: 0.15, to: 1, period: 600, easing: "linear" })]
-          : [rect(55, 42, 20, 30, EYE), rect(164, 42, 20, 30, EYE)];
-
-  // Antigravity: big glossy eyes with blush on the wide face, .
   const WH = "#ffffff";
-  const archFace = cheer
-    ? [rect(122, 80, 24, 7, EYE), rect(127, 73, 14, 7, EYE), rect(164, 80, 24, 7, EYE), rect(169, 73, 14, 7, EYE)]
-    : urging
-      ? [rect(122, 62, 26, 34, EYE), rect(162, 62, 26, 34, EYE), rect(126, 66, 10, 10, WH), rect(166, 66, 10, 10, WH), rect(198, 52, 8, 12, "#89dceb")]
-      : rest
-        ? [rect(122, 84, 26, 7, EYE), rect(162, 84, 26, 7, EYE)]
-        : [rect(122, 66, 24, 32, EYE), rect(162, 66, 24, 32, EYE), rect(127, 91, 14, 7, "#2a6fdc"), rect(167, 91, 14, 7, "#2a6fdc"), rect(128, 70, 9, 9, WH), rect(168, 70, 9, 9, WH)];
-  const roundFace = [
-    ...(cheer
-      ? [rect(84, 80, 6, 10, EYE), rect(102, 80, 6, 10, EYE), rect(88, 74, 16, 6, EYE), rect(144, 80, 6, 10, EYE), rect(162, 80, 6, 10, EYE), rect(148, 74, 16, 6, EYE)]
-      : urging
-        ? [rect(84, 64, 22, 30, EYE), rect(144, 64, 22, 30, EYE), rect(88, 68, 8, 8, WH), rect(148, 68, 8, 8, WH), rect(174, 52, 8, 12, "#89dceb")]
-        : rest
-          ? [rect(84, 84, 24, 5, EYE), rect(144, 84, 24, 5, EYE)]
-          : [rect(86, 68, 20, 28, EYE), rect(146, 68, 20, 28, EYE), rect(89, 71, 8, 8, WH), rect(149, 71, 8, 8, WH), rect(99, 87, 4, 4, "#ffffffaa"), rect(159, 87, 4, 4, "#ffffffaa")]),
-    rect(114, 100, 22, 7, "#F5A623"), rect(118, 107, 14, 6, "#E0861C"), rect(62, 102, 18, 8, "#F49AA8"), rect(170, 102, 18, 8, "#F49AA8"),
+  // Eyes: open slots; arches when cheering; closed lines on a break; wide panicked eyes when dragged over FIRE.
+  const arch = (x, y) => [rect(x, y + 5, 10, 15, EYE), rect(x + 25, y + 5, 10, 15, EYE), rect(x + 5, y, 25, 10, EYE)];
+  const panicWave = (y) => [
+    rect(100, y + 5, 10, 7, "#ff5370"), rect(110, y, 10, 7, "#ff5370"),
+    rect(120, y + 5, 10, 7, "#ff5370"), rect(130, y, 10, 7, "#ff5370"),
+    rect(140, y + 5, 10, 7, "#ff5370"),
   ];
-  const eyes2 = sp.arch
-    ? [...archFace, rect(116, 104, 22, 8, "#ef6a7e"), rect(170, 104, 22, 8, "#ef6a7e")]
-    : sp.round
-      ? roundFace
-      : eyes;
+  const eyes = scared
+    ? (sp.bot
+      ? [
+          motion(rect(46, 36, 158, 78, "#ff5370"), "opacity", { from: 0.08, to: 0.28, period: 160, easing: "linear" }),
+          rect(58, 44, 34, 34, WH), rect(158, 44, 34, 34, WH),
+          rect(70, 56, 10, 10, "#1B2140"), rect(170, 56, 10, 10, "#1B2140"),
+          ...panicWave(88),
+        ]
+      : [
+          rect(48, 36, 36, 38, WH), rect(156, 36, 36, 38, WH),
+          rect(61, 50, 10, 12, "#14131f"), rect(169, 50, 10, 12, "#14131f"),
+          rect(98, 92, 54, 22, "#1e141c"),
+          rect(106, 92, 10, 6, WH), rect(122, 92, 10, 6, WH), rect(138, 92, 10, 6, WH),
+          rect(114, 108, 10, 6, WH), rect(130, 108, 10, 6, WH),
+        ])
+    : cheer
+      ? [...arch(48, 52), ...arch(157, 52)]
+      : urging
+        ? [rect(52, 38, 26, 34, EYE), rect(152, 38, 26, 34, EYE), rect(56, 42, 10, 12, WH), rect(156, 42, 10, 12, WH), rect(194, 28, 10, 14, "#89dceb"), rect(196, 22, 6, 6, "#89dceb")]
+        : rest
+          ? [rect(52, 66, 36, 8, EYE), rect(152, 66, 36, 8, EYE)]
+          : sp.bot
+            ? [rect(64, 48, 12, 12, EYE), rect(76, 60, 12, 12, EYE), rect(88, 72, 12, 12, EYE), rect(76, 84, 12, 12, EYE), rect(64, 96, 12, 12, EYE), motion(rect(120, 90, 38, 10, EYE), "opacity", { from: 0.15, to: 1, period: 600, easing: "linear" })]
+            : [rect(55, 42, 20, 30, EYE), rect(164, 42, 20, 30, EYE)];
 
-  // Claws. Typing: they alternate. Waving: the right one waves up. Cheering: both flap high.
+  // Oh My Pi cyber-LED visor face.
+  const piFace = scared
+    ? [
+        motion(rect(46, 42, 158, 68, "#ff5370"), "opacity", { from: 0.08, to: 0.28, period: 150, easing: "linear" }),
+        rect(58, 48, 36, 34, WH), rect(156, 48, 36, 34, WH),
+        rect(71, 60, 10, 10, "#081C22"), rect(169, 60, 10, 10, "#081C22"),
+        ...panicWave(90),
+      ]
+    : cheer
+      ? [...arch(60, 56), ...arch(155, 56), rect(110, 90, 30, 6, "#a6fff0")]
+      : urging
+        ? [rect(64, 52, 30, 34, "#a6fff0"), rect(156, 52, 30, 34, "#a6fff0"), rect(68, 56, 10, 10, WH), rect(160, 56, 10, 10, WH), rect(190, 44, 8, 12, "#89dceb")]
+        : rest
+          ? [rect(64, 72, 32, 8, "#4CD4B0"), rect(154, 72, 32, 8, "#4CD4B0")]
+          : [
+              rect(66, 56, 28, 30, "#7FF5D4"), rect(156, 56, 28, 30, "#7FF5D4"),
+              rect(70, 60, 10, 10, "#E6FFF8"), rect(160, 60, 10, 10, "#E6FFF8"),
+              typing
+                ? motion(rect(112, 90, 26, 6, "#E6FFF8"), "opacity", { from: 0.25, to: 1, period: fast(420), easing: "linear" })
+                : rect(112, 90, 26, 6, "#54DDB8"),
+            ];
+
+  // Antigravity: big glossy eyes with blush on the wide face.
+  const archFace = scared
+    ? [
+        rect(116, 58, 32, 36, WH), rect(158, 58, 32, 36, WH),
+        rect(128, 71, 10, 10, EYE), rect(170, 71, 10, 10, EYE),
+        rect(146, 100, 16, 18, EYE), rect(150, 108, 8, 8, "#ef6a7e"),
+      ]
+    : cheer
+      ? [rect(122, 80, 24, 7, EYE), rect(127, 73, 14, 7, EYE), rect(164, 80, 24, 7, EYE), rect(169, 73, 14, 7, EYE)]
+      : urging
+        ? [rect(122, 62, 26, 34, EYE), rect(162, 62, 26, 34, EYE), rect(126, 66, 10, 10, WH), rect(166, 66, 10, 10, WH), rect(198, 52, 8, 12, "#89dceb")]
+        : rest
+          ? [rect(122, 84, 26, 7, EYE), rect(162, 84, 26, 7, EYE)]
+          : [rect(122, 66, 24, 32, EYE), rect(162, 66, 24, 32, EYE), rect(127, 91, 14, 7, "#2a6fdc"), rect(167, 91, 14, 7, "#2a6fdc"), rect(128, 70, 9, 9, WH), rect(168, 70, 9, 9, WH)];
+  const roundFace = [
+    ...(scared
+      ? [
+          rect(78, 60, 30, 34, WH), rect(142, 60, 30, 34, WH),
+          rect(89, 73, 9, 10, EYE), rect(153, 73, 9, 10, EYE),
+          rect(112, 98, 26, 6, "#F5A623"), rect(115, 104, 20, 12, "#2a1218"), rect(114, 116, 22, 5, "#E0861C"),
+        ]
+      : [
+          ...(cheer
+            ? [rect(84, 80, 6, 10, EYE), rect(102, 80, 6, 10, EYE), rect(88, 74, 16, 6, EYE), rect(144, 80, 6, 10, EYE), rect(162, 80, 6, 10, EYE), rect(148, 74, 16, 6, EYE)]
+            : urging
+              ? [rect(84, 64, 22, 30, EYE), rect(144, 64, 22, 30, EYE), rect(88, 68, 8, 8, WH), rect(148, 68, 8, 8, WH), rect(174, 52, 8, 12, "#89dceb")]
+              : rest
+                ? [rect(84, 84, 24, 5, EYE), rect(144, 84, 24, 5, EYE)]
+                : [rect(86, 68, 20, 28, EYE), rect(146, 68, 20, 28, EYE), rect(89, 71, 8, 8, WH), rect(149, 71, 8, 8, WH), rect(99, 87, 4, 4, "#ffffffaa"), rect(159, 87, 4, 4, "#ffffffaa")]),
+          rect(114, 100, 22, 7, "#F5A623"), rect(118, 107, 14, 6, "#E0861C"),
+        ]),
+    rect(62, 102, 18, 8, "#F49AA8"), rect(170, 102, 18, 8, "#F49AA8"),
+  ];
+  const eyes2 = sp.pi
+    ? piFace
+    : sp.arch
+      ? [...archFace, rect(116, 104, 22, 8, "#ef6a7e"), rect(170, 104, 22, 8, "#ef6a7e")]
+      : sp.round
+        ? roundFace
+        : eyes;
+
+  // Claws. Typing: they alternate. Waving: the right one waves up. Cheering: both flap high. Scared: both raised & trembling.
   const [LX, RX, CW] = sp.arch ? [26, 194, 30] : sp.round ? [16, 208, 26] : [0, 225, 25];
   let leftClaw = rect(LX, 122, CW, 40, SHADE);
   let rightClaw = rect(RX, 122, CW, 40, SHADE);
-  if (typing) {
+  if (scared) {
+    leftClaw = motion(rect(LX, 44, CW, 76, SHADE), "top", { from: px(34), to: px(54), period: 110, easing: "linear" });
+    rightClaw = motion(rect(RX, 44, CW, 76, SHADE), "top", { from: px(54), to: px(34), period: 110, easing: "linear" });
+  } else if (typing) {
     leftClaw = motion(rect(LX, 122, CW, 40, SHADE), "top", { from: px(122), to: px(110), period: fast(240), easing: "ease-in-out" });
     rightClaw = motion(rect(RX, 122, CW, 40, SHADE), "top", { from: px(110), to: px(122), period: fast(240), easing: "ease-in-out" });
   } else if (waving) {
@@ -248,7 +361,18 @@ export function duckMood(m, height, { still = false, species = "crab", pace = 1 
 
   // Desk props in the room on the left.
   let props = null;
-  if (typing) {
+  if (scared) {
+    const drop = (x, y) => [rect(x + 4, y, 8, 8, "#89dceb"), rect(x, y + 8, 16, 16, "#89dceb"), rect(x + 4, y + 10, 5, 6, WH)];
+    const sweatL = motion(div().absolute().left(0).top(0).w(px(1)).h(px(1)).children(drop(-36, 24)), "top", { from: px(-8), to: px(10), period: 210, easing: "ease-in" });
+    const sweatR = motion(div().absolute().left(0).top(0).w(px(1)).h(px(1)).children(drop(226, 8)), "top", { from: px(-6), to: px(12), period: 180, easing: "ease-in" });
+    const shiverMarks = motion(
+      div().absolute().left(0).top(0).w(px(1)).h(px(1))
+        .child(rect(-48, 72, 8, 22, "#f38ba8")).child(rect(-34, 84, 8, 24, "#f9e2af"))
+        .child(rect(-22, 66, 6, 16, "#f38ba8")),
+      "opacity", { from: 0.2, to: 1, period: 130, easing: "linear" }
+    );
+    props = div().absolute().left(0).top(0).w(px(1)).h(px(1)).child(sweatL).child(sweatR).child(shiverMarks);
+  } else if (typing) {
     // Sitting behind a MacBook: we see the silver lid with its glowing apple, the screen's light on the face.
     const SILVER = "#c9ced6", EDGE = "#a7adb8", DECK = "#aeb4c0";
     const glow = motion(rect(40, 56, 170, 44, "#8fd0ff"), "opacity", { from: 0.06, to: 0.2, period: fast(900), easing: "ease-in-out" });
@@ -333,43 +457,48 @@ export function duckMood(m, height, { still = false, species = "crab", pace = 1 
     }
   }
 
-  // The body group: everything but the legs. It bobs, or hops when cheering.
+  // The body group: everything but the legs. It bobs, hops when cheering, or shivers wildly when scared.
   let group = div().absolute().left(px(ROOM)).top(0).w(px(250)).h(px(207))
     .child(leftClaw)
     .child(rightClaw)
-    .when(!sp.bot && !sp.arch && !sp.round, (el) => el.child(rect(25, 0, 200, 200, BODY)))
+    .when(!sp.bot && !sp.pi && !sp.arch && !sp.round, (el) => el.child(rect(25, 0, 200, 200, BODY)))
     .when(Boolean(sp.arch), (el) => el.children(ARCH.map(([x, y, w, h, c]) => rect(x, y, w, h, c))))
     .when(Boolean(sp.round), (el) => el.children(PENGUIN.map(([x, y, w, h, c]) => rect(x, y, w, h, c))))
+    .when(Boolean(sp.pi), (el) => el
+      .children(PIBOT.map(([x, y, w, h, c]) => rect(x, y, w, h, c)))
+      .child(motion(rect(111, 0, 28, 12, scared ? "#ff5370" : "#fff3b0"), "opacity", { from: scared ? 0.15 : 0.35, to: 1, period: scared ? 120 : typing ? fast(500) : 1200, easing: "ease-in-out" })))
     .when(Boolean(sp.bot), (el) => el
       .child(rect(25, 24, 200, 104, BODY)).child(rect(55, 2, 56, 30, BODY)).child(rect(122, 0, 64, 34, BODY)).child(rect(176, 12, 40, 24, BODY))
-      .child(rect(25, 128, 200, 72, BODY)).child(rect(40, 30, 34, 10, sp.pi ? sp.glyph : "#8E9CFF"))
+      .child(rect(25, 128, 200, 72, BODY)).child(rect(40, 30, 34, 10, "#8E9CFF"))
       .child(rect(46, 36, 158, 78, sp.screen))
-      .when(sp.pi === true, (e) => e.child(rect(76, 134, 98, 60, sp.screen))
-        .child(rect(88, 144, 74, 10, sp.glyph)).child(rect(99, 154, 11, 29, sp.glyph)).child(rect(140, 154, 11, 29, sp.glyph)))
-      .when(!sp.pi, (e) => e.child(rect(96, 142, 58, 40, sp.screen))
-        .child(rect(104, 150, 8, 8, sp.glyph)).child(rect(112, 158, 8, 8, sp.glyph)).child(rect(104, 166, 8, 8, sp.glyph)).child(rect(126, 164, 20, 6, sp.glyph))))
+      .child(rect(96, 142, 58, 40, sp.screen))
+      .child(rect(104, 150, 8, 8, sp.glyph)).child(rect(112, 158, 8, 8, sp.glyph)).child(rect(104, 166, 8, 8, sp.glyph)).child(rect(126, 164, 20, 6, sp.glyph)))
     .when(Boolean(sp.ears), (el) => el.child(rect(25, 0, 42, 38, SHADE)).child(rect(183, 0, 42, 38, SHADE)))
     .when(Boolean(sp.patch), (el) => el.child(rect(40, 32, 56, 60, sp.patch)).child(rect(146, 32, 56, 60, sp.patch)))
     .when(Boolean(sp.face), (el) => el.child(rect(64, 22, 112, 88, sp.face)).child(rect(14, 40, 26, 18, sp.face)).child(rect(200, 40, 26, 18, sp.face)))
-    .when(Boolean(sp.wings), (el) => el.children(heraldHelmet(rect, motion, px, { cheer, typing, urging, fast })))
+    .when(Boolean(sp.wings), (el) => el.children(heraldHelmet(rect, motion, px, { cheer, typing, urging, scared, fast })))
     .children(eyes2)
     // company badge on a lanyard, hanging at the right side of the chest
-    .when(!sp.bot && !sp.arch && !sp.round, (el) => el.child(rect(181, 82, 6, 38, BADGE_TOP)).child(rect(163, 120, 42, 56, BADGE)).child(rect(163, 120, 42, 12, BADGE_TOP)).child(rect(174, 140, 20, 16, SHADE)).child(rect(170, 162, 28, 6, SHADE)))
+    .when(!sp.bot && !sp.pi && !sp.arch && !sp.round, (el) => el.child(rect(181, 82, 6, 38, BADGE_TOP)).child(rect(163, 120, 42, 56, BADGE)).child(rect(163, 120, 42, 12, BADGE_TOP)).child(rect(174, 140, 20, 16, SHADE)).child(rect(170, 162, 28, 6, SHADE)))
     .when(Boolean(props), (el) => el.child(props));
-  group = cheer
-    ? motion(group, "top", { from: 0, to: px(-18), period: 300, easing: "ease-in-out" })
-    : urging
-      ? motion(group, "top", { from: 0, to: px(3), period: 160, easing: "linear" })
-      : snoozing
-        ? motion(group, "top", { from: 0, to: px(8), period: 1800, easing: "ease-in-out" })
-        : motion(group, "top", { from: 0, to: px(typing ? 3 : 7), ...(typing ? { period: fast(480), easing: "ease-in-out" } : BOB) });
+  group = scared
+    ? motion(group, "top", { from: px(-5), to: px(5), period: 95, easing: "linear" })
+    : cheer
+      ? motion(group, "top", { from: 0, to: px(-18), period: 300, easing: "ease-in-out" })
+      : urging
+        ? motion(group, "top", { from: 0, to: px(3), period: 160, easing: "linear" })
+        : snoozing
+          ? motion(group, "top", { from: 0, to: px(8), period: 1800, easing: "ease-in-out" })
+          : motion(group, "top", { from: 0, to: px(typing ? 3 : 7), ...(typing ? { period: fast(480), easing: "ease-in-out" } : BOB) });
 
-  // Four little legs.
+  // Four little legs (or cyber boots / penguin feet).
   let legs = sp.round
-    ? PENGUIN_FEET.map(([x, y, w, h, c], i) => (cheer ? motion(rect(ROOM + x, y, w, h, c), "top", { from: px(i % 2 ? y - 8 : y), to: px(i % 2 ? y : y - 8), period: 600, easing: "ease-in-out" }) : rect(ROOM + x, y, w, h, c)))
+    ? PENGUIN_FEET.map(([x, y, w, h, c], i) => (cheer || scared ? motion(rect(ROOM + x, y, w, h, c), "top", { from: px(i % 2 ? y - 8 : y), to: px(i % 2 ? y : y - 8), period: scared ? 110 : 600, easing: scared ? "linear" : "ease-in-out" }) : rect(ROOM + x, y, w, h, c)))
     : (sp.legs ?? [45, 90, 145, 190]).map((x) => rect(ROOM + x, 200, sp.legW ?? 22, 40, SHADE));
-  if (cheer && !sp.round) legs = legs.map((l, i) => motion(l, "top", { from: px(i % 2 ? 194 : 200), to: px(i % 2 ? 200 : 194), period: 600, easing: "ease-in-out" }));
-  const whole = div().absolute().left(0).top(0).w(px(WIDTH)).h(px(HEIGHT)).children(legs).child(group);
+  if ((cheer || scared) && !sp.round) legs = legs.map((l, i) => motion(l, "top", { from: px(i % 2 ? 194 : 200), to: px(i % 2 ? 200 : 194), period: scared ? 110 : 600, easing: scared ? "linear" : "ease-in-out" }));
+  let whole = div().absolute().left(0).top(0).w(px(WIDTH)).h(px(HEIGHT)).children(legs).child(group);
+  // Horizontal shiver around 0 stays centered at every zoom level.
+  if (scared) whole = motion(whole, "left", { from: px(-7), to: px(7), period: 75, easing: "linear" });
 
   return div().relative().flex_none().w(px(WIDTH)).h(px(HEIGHT)).child(whole);
 }

@@ -120,6 +120,11 @@ export function specFor(set, slot) {
 export function figureFor(spaceName, status, height, waited = 0, species = "crab", pace = 1) {
   const c = config();
   const set = allSets(c)[setIdFor(spaceName, c)];
+  if (status === "scared") {
+    const base = specFor(set, "blocked");
+    if (base?.duck) return duckMood("scared", height, { still: false, species, pace });
+    return figure({ ...base, motion: "tremble" }, height, species, pace);
+  }
   return figure(specFor(set, slotOf(status, waited)), height, species, pace);
 }
 
@@ -131,6 +136,9 @@ function moved(el, motion, h, x) {
     // so looping over x itself moves the figure sideways at any zoom but 1.
     case "wiggle": return div().absolute().left(x).top(0).size(h).child(el.left(0).loop("left", { from: -h * 0.06, to: h * 0.06, period: 500, easing: "ease-in-out" }));
     case "shake": return div().absolute().left(x).top(0).size(h).child(el.left(0).loop("left", { from: -h * 0.04, to: h * 0.04, period: 140, easing: "linear" }));
+    case "tremble": return div().absolute().left(x).top(0).size(h)
+      .child(div().absolute().left(0).top(0).size(h).loop("top", { from: -h * 0.04, to: h * 0.04, period: 95, easing: "linear" })
+        .child(el.left(0).loop("left", { from: -h * 0.07, to: h * 0.07, period: 75, easing: "linear" })));
     case "pulse": return el.loop("opacity", { from: 0.35, to: 1, period: 1400, easing: "ease-in-out" });
     default: return el;
   }

@@ -552,7 +552,7 @@ export default class Spaces extends View {
     const R = (x, y, w, h, c) => div().absolute().left(x).top(y).w(w).h(h).bg(c);
     const lit = working > 0, any = crew.length > 0;
     const ompSkin = (a) => [a.program?.key, a.program?.name, a.agent, a.report?.app, a.status?.app, a.app, a.foreground?.name, a.name, a.title].some(k => /^(?:omp|oh-my-pi)(?:\.exe)?$/i.test(k));
-    const skin = (a) => { if (ompSkin(a)) return ["#64DDB6", "#238D82"]; const k = String(a.program?.key ?? a.program?.name ?? a.agent ?? a.report?.app ?? a.status?.app ?? a.app ?? a.name ?? a.title ?? "").toLowerCase(); return k.includes("hermes") ? ["#E8B04A", "#2F3346"] : k.includes("claude") ? ["#D97757", "#D97757"] : k.includes("codex") ? ["#5B6CF0", "#5B6CF0"] : k.includes("opencode") ? ["#4A5B80", "#F7F4EC"] : (k.includes("antigravity") || k === "agy") ? ["#F6A03A", "#3186FF"] : ["#F1E7D3", "#F1E7D3"]; };
+    const skin = (a) => { if (ompSkin(a)) return ["#54DDB8", "#1B5E63"]; const k = String(a.program?.key ?? a.program?.name ?? a.agent ?? a.report?.app ?? a.status?.app ?? a.app ?? a.name ?? a.title ?? "").toLowerCase(); return k.includes("hermes") ? ["#E8B04A", "#2F3346"] : k.includes("claude") ? ["#D97757", "#D97757"] : k.includes("codex") ? ["#5B6CF0", "#5B6CF0"] : k.includes("opencode") ? ["#4A5B80", "#F7F4EC"] : (k.includes("antigravity") || k === "agy") ? ["#F6A03A", "#3186FF"] : ["#F1E7D3", "#F1E7D3"]; };
     const room = div().relative().w(54).h(40).flex_none().overflow_hidden()
       .child(R(0, 0, 54, 24, any ? "#2a2f52" : "#20243d")).child(R(0, 0, 54, 3, soften(fill))).child(R(0, 3, 54, 1, "#ffffff22"))
       .child(R(4, 7, 22, 15, "#0c0e1c")).child(R(5, 8, 20, 13, lit ? "#1a2350" : "#0e1226"))

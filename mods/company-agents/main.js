@@ -729,10 +729,10 @@ export default class Agents extends View {
     return typeof pref === "boolean" ? pref : props()?.allSpaces === true;
   }
 
-  startDrag(e, cx, addr, pane, parent, name, species) {
+  startDrag(e, cx, addr, pane, parent, name, species, status = "idle", spaceName = null) {
     cx.stop_propagation();
     const allSpaces = this.isAllSpaces();
-    this.drag = { addr, pane, parent, name, species, allSpaces, space: spaces().find((s) => s.active)?.id, sx: e.position.x, sy: e.position.y,
+    this.drag = { addr, pane, parent, name, species, status, spaceName, allSpaces, space: spaces().find((s) => s.active)?.id, sx: e.position.x, sy: e.position.y,
       dx: e.local_position?.x ?? 0, dy: e.local_position?.y ?? 0, moved: false };
   }
 
@@ -751,7 +751,7 @@ export default class Agents extends View {
         .children(kids.map((term) => v_flex().id(`peek-${term.address}`).flex_none().px(7).py(5).bg("#1e1e2e")
           .cursor_pointer().hover((s) => s.bg("#313244"))
           .tooltip("Click to peek · drag to FIRE to end this terminal")
-          .on_mouse_down("left", (e, cx) => this.startDrag(e, cx, term.address, null, parent, term.name || term.title, speciesOf(progOf(term))))
+          .on_mouse_down("left", (e, cx) => this.startDrag(e, cx, term.address, null, parent, term.name || term.title, speciesOf(progOf(term)), String(term.status?.state ?? term.status ?? "idle")))
           .child(div().truncate().text_size(12).text_color(t.foreground).child(term.name || term.title || term.address))
           .child(div().truncate().text_size(10).text_color(t.muted).child(`${term.address} · ${term.status?.state ?? term.status ?? term.state}`))))
         .when(threads > 0, (el) => el.child(div().px(7).py(4).text_size(10).text_color(t.dim)
@@ -2050,9 +2050,10 @@ export default class Agents extends View {
           const top = PET * 0.84 + kk(22) - ih, shown = act.interns.slice(0, 3), extra = act.interns.length - shown.length;
           return el
             .children(shown.map((it, j) => div().absolute().left(kk(2) + j * step).top(top).w(iw).h(ih)
+              .opacity(this.drag?.moved && this.drag.parent && this.drag.addr === it.address ? 0.18 : 1)
               .when(Boolean(it.address), (pet) => pet.id(`intern-${it.address}`).cursor_pointer()
                 .tooltip(`${it.name} · ${it.status} · click to peek or drag to FIRE`)
-                .on_mouse_down("left", (e, cx) => this.startDrag(e, cx, it.address, null, a.address, it.name, it.species)))
+                .on_mouse_down("left", (e, cx) => this.startDrag(e, cx, it.address, null, a.address, it.name, it.species, it.status)))
               .child(duckMood(mood(it.status, 0), ih, { species: it.species }))))
             .when(extra > 0, (e2) => e2.child(div().id(`intern-more-${a.address}`).absolute()
               .left(kk(2) + shown.length * step + Math.round(iw * 0.45)).top(top + Math.round(ih * 0.3)).px(4).rounded(3)
@@ -2099,7 +2100,7 @@ export default class Agents extends View {
         .w(petW)
         .items_center()
         .cursor_pointer()
-        .on_mouse_down("left", (e, cx) => this.startDrag(e, cx, a.address, a.pane, null, text, speciesOf(progOf(a))))
+        .on_mouse_down("left", (e, cx) => this.startDrag(e, cx, a.address, a.pane, null, text, speciesOf(progOf(a)), isNudged ? "done" : a.status, a.space_name))
         .on_mouse_down("right", (_e, cx) => { cx.stop_propagation(); openFigures(a.space_name); })
         .tooltip(`${a.program?.name ?? ""} · ${isUrge ? `idle for ${duration(waited)} · click to focus` : isSnooze ? `snoozing (${duration(waited)}) · click to focus` : a.status} · ${text}${allSpaces && a.space_name && text !== a.space_name ? ` [${a.space_name}]` : ""}${branch ? ` · ${branch}` : ""}${clTip ? ` · ${clTip}` : ""}${ctx ? ` · ${vitalsTip(ctx)}` : ""}${act.interns.length ? ` · ${act.interns.length} sub-agent${act.interns.length > 1 ? "s" : ""}` : ""}${act.jobs ? ` · ${act.jobs} shell job${act.jobs > 1 ? "s" : ""}${act.long ? ` (${act.long} over a minute)` : ""}` : ""} · drag to move`)
         .child(seat)
@@ -2212,7 +2213,7 @@ export default class Agents extends View {
       .when(list.length === 0 && settledFloor > 0, (el) => el.child(div().absolute().left(12).top(sz.height * 0.5).w(sz.width - 24).px(8).py(6).bg("#0f111acc").border_1().border_color("#313244").text_size(12).text_color("#a6e3a1").child("Everyone shipped has clocked out. Click the ✓ settled chip in the corner to bring them back.")))
       .when(hidden > 0, (el) => el.child(div().absolute().right(8).top(horizon + 6).px(8).py(3).bg("#11111bdd").border_1().border_color("#45475a").text_size(11).text_color("#cdd6f4").child(`+${hidden} more · narrow the panel to list all`)))
       .children(links)
-      .children(this.drag?.moved ? [...pets.filter((_, i) => seated[i].address !== this.drag.addr), ...pets.filter((_, i) => seated[i].address === this.drag.addr)] : pets)
+      .children(this.drag?.moved && !this.drag.parent ? pets.filter((_, i) => seated[i].address !== this.drag.addr) : pets)
       .when(Boolean(this.notice), (el) => {
         const box = v_flex().id("oc-notice").absolute().left(8).right(8).top(horizon + 6).px(8).py(6).gap(6).bg("#11111bee").border_1().border_color("#89b4fa").text_size(11).text_color("#cdd6f4")
           .on_mouse_down("left", (_e, cx) => cx.stop_propagation());
@@ -2222,20 +2223,39 @@ export default class Agents extends View {
         .tooltip("Bring settled staff back on every floor")
         .on_click((_e, cx) => { this.settled.clear(); try { localStorage.removeItem("settled"); } catch { /* storage disabled: next render retries */ } cx.notify(); })
         .child(`✓ ${settledCount} settled`)))
-      .when(Boolean(this.internParent && list.some((a) => a.address === this.internParent)), (el) => el.child(this.internList(t, this.internParent)))
-      .when(Boolean(this.drag?.moved), (el) => {
-        const d = this.drag;
-        return el.child(h_flex().absolute().left(Math.max(2, Math.min(sz.width - 150, d.x + 9))).top(Math.max(34, Math.min(sz.height - 28, d.y + 10)))
-          .w(148).h(26).items_center().gap(4).px(4).bg("#222335").border_1().border_color(d.hot ? "#f38ba8" : "#89b4fa")
-          .child(duckMood("content", 17, { species: d.species, still: true }))
-          .child(div().flex_1().min_w(0).truncate().text_size(10).text_color("#ffffff").child(`${d.addr} · ${d.name || (d.parent ? "Sub-agent" : "Agent")}`)));
-      })
       .child(div().id("wall-fire").absolute().left(fireSign.x).top(fireSign.y).w(fireSign.w).h(fireSign.h)
         .flex().items_center().justify_center().border_2().border_color(this.drag?.hot ? "#ffffff" : "#f38ba8")
-        .bg(this.drag?.hot ? "#a62548" : "#412532").text_color("#fff1f5").font_bold().text_size(12)
+        .bg(this.drag?.hot ? "#c92a54" : "#412532").text_color("#fff1f5").font_bold().text_size(12)
         .tooltip("Drop to end the terminal and its dependent sub-agents")
         .on_mouse_down("left", (_e, cx) => { this.drag = null; cx.stop_propagation(); })
-        .child("×  FIRE"));
+        .child("×  FIRE"))
+      .when(Boolean(this.internParent && list.some((a) => a.address === this.internParent)), (el) => el.child(this.internList(t, this.internParent)))
+      // Dragged agents render above the FIRE sign; over FIRE they tremble in fear right on top of it.
+      .when(Boolean(this.drag?.moved && !this.drag.parent && !this.drag.hot), (el) => el
+        .children(pets.filter((_, i) => seated[i].address === this.drag.addr)))
+      .when(Boolean(this.drag?.moved), (el) => {
+        const d = this.drag;
+        if (d.parent || d.hot) {
+          const dragH = d.parent ? Math.max(32, Math.round(PET * 0.78)) : PET;
+          const dragW = duckWidth(dragH);
+          const iconLeft = Math.max(-Math.round(dragW * 0.3), Math.min(sz.width - dragW + 4, Math.round(d.x - dragW * DUCK_CENTER)));
+          const iconTop = Math.max(0, Math.min(sz.height - dragH - 24, Math.round(d.y - dragH * 0.52)));
+          const labelLeft = Math.max(2, Math.min(sz.width - 150, Math.round(d.x - 74)));
+          const labelTop = Math.max(d.hot ? 36 : 34, Math.min(sz.height - 24, iconTop + dragH + 2));
+          const sprite = d.parent
+            ? duckMood(d.hot ? "scared" : mood(d.status, 0), dragH, { species: d.species })
+            : figureFor(d.spaceName, "scared", dragH, 0, d.species, 1);
+          return el
+            .child(div().absolute().left(iconLeft).top(iconTop).w(dragW).h(dragH).child(sprite))
+            .child(h_flex().absolute().left(labelLeft).top(labelTop)
+              .w(148).h(22).items_center().justify_center().px(5).bg("#222335ee").border_1().border_color(d.hot ? "#f38ba8" : "#89b4fa")
+              .child(div().min_w(0).truncate().text_size(10).text_color(d.hot ? "#ffd6e0" : "#ffffff").child(`${d.addr} · ${d.name || (d.parent ? "Sub-agent" : "Agent")}`)));
+        }
+        return el.child(h_flex().absolute().left(Math.max(2, Math.min(sz.width - 150, d.x + 9))).top(Math.max(34, Math.min(sz.height - 28, d.y + 10)))
+          .w(148).h(26).items_center().gap(4).px(4).bg("#222335").border_1().border_color("#89b4fa")
+          .child(duckMood("content", 17, { species: d.species, still: true }))
+          .child(div().flex_1().min_w(0).truncate().text_size(10).text_color("#ffffff").child(`${d.addr} · ${d.name || "Agent"}`)));
+      });
 
     // Pixel UI: notched 2px frames, a hard bottom shadow, a mono caps title and a hand-drawn magnifier.
     const frame = (bc, bg) => [
