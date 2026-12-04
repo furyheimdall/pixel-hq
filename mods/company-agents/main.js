@@ -1854,9 +1854,19 @@ export default class Agents extends View {
     const S = pick.sc, PET = pick.P, petW = pick.pw, cellW = pick.cw, cellH = pick.ch;
     const kk = (v) => Math.round(v * S);
     const fireSign = { x: sz.width - 70, y: 4, w: 66, h: 26 };
+    const fireR = Math.min(116, Math.max(84, Math.round(sz.width * 0.36)));
+    const outerR = fireR + 26;
+    const innerR = Math.round(fireR * 0.66);
     const zoom = Number(settings()?.zoom) || 1;
     const overSign = (pos) => pos && pos.x / zoom >= fireSign.x && pos.x / zoom < fireSign.x + fireSign.w
-      && pos.y / zoom >= fireSign.y && pos.y / zoom < fireSign.y + fireSign.h;
+      && pos.y / zoom >= 0 && pos.y / zoom < fireSign.y + fireSign.h + 4;
+    const inFireZone = (pos, wasHot = false) => {
+      if (!pos) return false;
+      if (overSign(pos)) return true;
+      if (!wasHot) return false;
+      const px = pos.x / zoom, py = pos.y / zoom;
+      return px <= sz.width && py >= 0 && Math.hypot(sz.width - px, py) <= fireR;
+    };
     const nearSign = (pos, deskX = null, deskY = null) => {
       if (!pos) return false;
       const px = pos.x / zoom, py = pos.y / zoom;
@@ -1874,7 +1884,7 @@ export default class Agents extends View {
       if (dragStale(d)) { cx.notify(); return; }
       const pos = e.local_position;
       const moved = d.moved || Math.hypot(e.position.x - d.sx, e.position.y - d.sy) >= 4;
-      if (moved && overSign(pos)) {
+      if (moved && inFireZone(pos, d.hot)) {
         const live = terminals().find((k) => k.address === d.addr && k.state === "live");
         if (live && (!d.parent || live.parent === d.parent)) run("terminal.kill", { terminal: d.addr });
       } else if (d.parent) {
@@ -2167,7 +2177,7 @@ export default class Agents extends View {
         // Pin before the first move: once the dragged desk leaves its cell, unpinned desks would re-fill from cell 0.
         if (!d.moved && !d.parent) this.pinAll?.();
         d.moved = true;
-        d.hot = overSign(e.local_position);
+        d.hot = inFireZone(e.local_position, d.hot);
         d.x = e.local_position.x / zoom;
         d.y = e.local_position.y / zoom;
         if (d.parent) {
@@ -2232,14 +2242,52 @@ export default class Agents extends View {
         .tooltip("Bring settled staff back on every floor")
         .on_click((_e, cx) => { this.settled.clear(); try { localStorage.removeItem("settled"); } catch { /* storage disabled: next render retries */ } cx.notify(); })
         .child(`✓ ${settledCount} settled`)))
-      .child(div().id("wall-fire").absolute().left(fireSign.x).top(fireSign.y).w(fireSign.w).h(fireSign.h)
-        .flex().items_center().justify_center().border_2().border_color(this.drag?.hot ? "#ffffff" : "#f38ba8")
-        .bg(this.drag?.hot ? "#c92a54" : "#412532").text_color("#fff1f5").font_bold().text_size(12)
+      // Expanding circular crimson FIRE zone at the top-right corner when dragging near/onto FIRE.
+      .child(div().id("fire-aura").absolute()
+        .left(this.drag?.hot ? sz.width - outerR : this.drag?.near ? sz.width - Math.round(outerR * 0.56) : sz.width + 16)
+        .top(this.drag?.hot ? -outerR : this.drag?.near ? -Math.round(outerR * 1.44) : -outerR * 2 - 16)
+        .w(outerR * 2).h(outerR * 2).rounded(outerR)
+        .bg(this.drag?.hot ? "#ff2a5544" : "#ff2a5522")
+        .transition("left", 160).transition("top", 160)
+        .when(Boolean(this.drag?.hot), (el) => el.loop("opacity", { from: 0.35, to: 0.9, period: 320, easing: "ease-in-out" })))
+      .child(div().id("fire-dome").absolute()
+        .left(this.drag?.hot ? sz.width - fireR : this.drag?.near ? sz.width - Math.round(fireR * 0.54) : sz.width + 16)
+        .top(this.drag?.hot ? -fireR : this.drag?.near ? -Math.round(fireR * 1.46) : -fireR * 2 - 16)
+        .w(fireR * 2).h(fireR * 2).rounded(fireR)
+        .bg(this.drag?.hot ? "#b8183ee6" : "#7a1932aa")
+        .border_2().border_color(this.drag?.hot ? "#ff8fa3" : "#f38ba888")
+        .transition("left", 160).transition("top", 160)
+        .when(Boolean(this.drag?.hot), (el) => el.child(div().absolute()
+          .left(fireR - innerR).top(fireR - innerR).w(innerR * 2).h(innerR * 2).rounded(innerR)
+          .bg("#e62454cc").loop("opacity", { from: 0.45, to: 1, period: 260, easing: "ease-in-out" }))))
+      .when(Boolean(this.drag?.hot), (el) => {
+        const flame = div().relative().w(14).h(16).flex_none().children([
+          [6, 0, 2, 4, "#f9e2af"], [4, 4, 6, 4, "#fab387"], [2, 6, 10, 6, "#ff5370"],
+          [4, 8, 6, 6, "#fab387"], [6, 10, 4, 4, "#f9e2af"], [6, 12, 2, 2, "#ffffff"],
+          [4, 12, 8, 4, "#ff5370"],
+        ].map(([x, y, w, h, c]) => div().absolute().left(x).top(y).w(w).h(h).bg(c)))
+          .loop("opacity", { from: 0.72, to: 1, period: 200, easing: "ease-in-out" });
+        const warnMark = div().relative().w(10).h(12).flex_none()
+          .child(div().absolute().left(3).top(0).w(4).h(7).bg("#f9e2af"))
+          .child(div().absolute().left(3).top(9).w(4).h(3).bg("#f9e2af"));
+        return el
+          .child(h_flex().absolute().right(10).top(8).gap(4).items_center()
+            .child(flame)
+            .child(div().font_family("JetBrains Mono").font_bold().text_size(13).text_color("#ffffff").child("FIRE!")))
+          .child(h_flex().absolute().right(8).top(Math.max(52, Math.round(fireR * 0.54))).px(6).py(3).gap(4).items_center()
+            .bg("#260711ee").border_2().border_color("#f9e2af")
+            .loop("opacity", { from: 0.55, to: 1, period: 240, easing: "linear" })
+            .child(warnMark)
+            .child(div().font_family("JetBrains Mono").font_bold().text_size(10.5).text_color("#f9e2af").child("FIRED!")));
+      })
+      .when(!this.drag?.hot, (el) => el.child(div().id("wall-fire").absolute().left(fireSign.x).top(fireSign.y).w(fireSign.w).h(fireSign.h)
+        .flex().items_center().justify_center().border_2().border_color(this.drag?.near ? "#f9e2af" : "#f38ba8")
+        .bg(this.drag?.near ? "#8a223e" : "#412532").text_color("#fff1f5").font_bold().text_size(12)
         .tooltip("Drop to end the terminal and its dependent sub-agents")
         .on_mouse_down("left", (_e, cx) => { this.drag = null; cx.stop_propagation(); })
-        .child("×  FIRE"))
+        .child("×  FIRE")))
       .when(Boolean(this.internParent && list.some((a) => a.address === this.internParent)), (el) => el.child(this.internList(t, this.internParent)))
-      // Dragged agents render above the FIRE sign; over FIRE they tremble in fear right on top of it.
+      // Dragged agents render above the FIRE zone; over FIRE they tremble in fear right on top of the crimson dome.
       .when(Boolean(this.drag?.moved && !this.drag.parent && !this.drag.hot), (el) => el
         .children(pets.filter((_, i) => seated[i].address === this.drag.addr)))
       .when(Boolean(this.drag?.moved), (el) => {
@@ -2253,17 +2301,14 @@ export default class Agents extends View {
           const iconLeft = Math.max(-Math.round(dragW * 0.3), Math.min(sz.width - dragW + 4, Math.round(d.x - dragW * DUCK_CENTER))) + jx;
           const iconTop = Math.max(0, Math.min(sz.height - dragH - 24, Math.round(d.y - dragH * 0.52))) + jy;
           const labelLeft = Math.max(2, Math.min(sz.width - 150, Math.round(d.x - 74)));
-          const labelTop = Math.max(d.hot ? 36 : 34, Math.min(sz.height - 24, iconTop + dragH + 2));
+          const labelTop = Math.max(d.hot ? fireR + 4 : 34, Math.min(sz.height - 24, iconTop + dragH + 2));
           const sprite = d.parent
             ? duckMood(scaredNow ? "scared" : mood(d.status, 0), dragH, { species: d.species })
             : figureFor(d.spaceName, "scared", dragH, 0, d.species, 1);
           return el
-            .child(div().id("drag-actor").absolute().left(iconLeft).top(iconTop).w(dragW).h(dragH)
-              .when(Boolean(d.hot), (glow) => glow.child(div().absolute().left(Math.round(dragW * 0.25)).top(2).w(Math.round(dragW * 0.75)).h(dragH - 2)
-                .bg("#ff537033").loop("opacity", { from: 0.25, to: 0.85, period: 180, easing: "linear" })))
-              .child(sprite))
+            .child(div().id("drag-actor").absolute().left(iconLeft).top(iconTop).w(dragW).h(dragH).child(sprite))
             .child(h_flex().absolute().left(labelLeft).top(labelTop)
-              .w(148).h(22).items_center().justify_center().px(5).bg("#222335ee").border_1().border_color(d.hot ? "#f38ba8" : scaredNow ? "#fab387" : "#89b4fa")
+              .w(148).h(22).items_center().justify_center().px(5).bg("#222335ee").border_1().border_color(d.hot ? "#f9e2af" : scaredNow ? "#fab387" : "#89b4fa")
               .child(div().min_w(0).truncate().text_size(10).text_color(d.hot ? "#ffd6e0" : "#ffffff").child(`${d.addr} · ${d.name || (d.parent ? "Sub-agent" : "Agent")}`)));
         }
         return el.child(h_flex().absolute().left(Math.max(2, Math.min(sz.width - 150, d.x + 9))).top(Math.max(34, Math.min(sz.height - 28, d.y + 10)))
