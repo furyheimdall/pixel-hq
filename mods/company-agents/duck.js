@@ -499,7 +499,7 @@ export function duckMood(m, height, { still = false, species = "crab", pace = 1 
   if ((cheer || scared) && !sp.round) legs = legs.map((l, i) => motion(l, "top", { from: px(i % 2 ? 186 : 200), to: px(i % 2 ? 200 : 186), period: scared ? 105 : 600, easing: scared ? "linear" : "ease-in-out" }));
   let whole = div().absolute().left(0).top(0).w(px(WIDTH)).h(px(HEIGHT)).children(legs).child(group);
   // Horizontal shiver around 0 stays centered at every zoom level.
-  if (scared) whole = motion(whole, "left", { from: px(-26), to: px(26), period: 90, easing: "linear" });
+  if (scared) whole = motion(whole, "left", { from: px(-26), to: px(26), period: 100, easing: "linear" });
 
   return div().relative().flex_none().w(px(WIDTH)).h(px(HEIGHT)).child(whole);
 }
